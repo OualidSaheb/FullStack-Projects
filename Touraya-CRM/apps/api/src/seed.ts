@@ -1,10 +1,10 @@
-import { count, eq, sql } from 'drizzle-orm';
+import { and, count, eq, ilike, isNull, sql } from 'drizzle-orm';
 import { defaultCarrierConfig } from '@touraya/shared';
 import type { Db } from './db/client';
-import { carriers, offers, products, sources, users, variants } from './db/schema';
+import { carriers, forms, offers, products, settings, sources, users, variants } from './db/schema';
 import { hashPassword, randomToken } from './lib/crypto';
-import { syncVariants } from './modules/catalog/service';
-import { backfillForms } from './modules/forms/service';
+import { saveProduct, syncVariants } from './modules/catalog/service';
+import { backfillForms, reapplyFormOffers } from './modules/forms/service';
 import { ingestRows } from './modules/ingest/service';
 import { moveStock } from './modules/inventory/service';
 
@@ -22,6 +22,24 @@ const CATALOG = [
   {
     product: { name: 'Suit white', sku: 'SUIT-W' },
     offers: [{ name: 'suit white - 6500', carrierName: 's white - 6500', units: 1, price: 6500, aliases: ['suit white'] }],
+  },
+];
+
+/**
+ * Products added after the first install, created once on the next start
+ * (nothing is touched if a product with the same name already exists).
+ * The form is linked when its leads have arrived, and its previous orders not
+ * shipped yet are put on the offer each customer chose.
+ */
+const CATALOG_ADDITIONS = [
+  {
+    key: 'catalog.pants02',
+    product: { name: 'Pants 02', sku: 'P02', sizes: ['38-44'], colors: ['أسود', 'بني', 'رمادي', 'أزرق غامق'] },
+    offers: [
+      { name: 'pants02 2pcs 3999', carrierName: 'p02 2pcs 3999', units: 2, price: 3999, aliases: ['2_بـ_3999_دج'] },
+      { name: 'pants02 3pcs 5500', carrierName: 'p02 3pcs 5500', units: 3, price: 5500, aliases: ['3_بـ_5500_دج'] },
+    ],
+    form: 'pants03 offer 2-3',
   },
 ];
 
@@ -87,6 +105,38 @@ export async function ensureBootstrap(db: Db, log: (msg: string) => void = conso
   // Orders imported before forms existed get their form (statistics per form cover the history).
   const linked = await backfillForms(db);
   if (linked) log(`Linked ${linked} existing orders to their Facebook forms`);
+
+  await addCatalogAdditions(db, log);
+}
+
+export async function addCatalogAdditions(db: Db, log: (msg: string) => void = console.log) {
+  for (const add of CATALOG_ADDITIONS) {
+    const [done] = await db.select().from(settings).where(eq(settings.key, add.key));
+    if (done) continue;
+    let [product] = await db.select().from(products).where(and(ilike(products.name, add.product.name), isNull(products.deletedAt)));
+    if (!product) {
+      product = await saveProduct(db, { ...add.product, costPrice: 0, lowStockAlert: 3, active: true });
+      log(`Added product ${add.product.name}`);
+    }
+    const existing = await db.select().from(offers).where(and(eq(offers.productId, product!.id), isNull(offers.deletedAt)));
+    const productOffers = [];
+    for (const o of add.offers) {
+      let row = existing.find((e) => e.name.toLowerCase() === o.name.toLowerCase());
+      if (!row) [row] = await db.insert(offers).values({ ...o, productId: product!.id }).returning();
+      productOffers.push(row!);
+    }
+    // Wait for the form's first leads before closing this addition.
+    const matching = await db.select().from(forms).where(ilike(forms.name, `%${add.form}%`));
+    if (!matching.length) continue;
+    for (const form of matching) {
+      if (!productOffers.some((o) => o.id === form.offerId)) {
+        await db.update(forms).set({ offerId: productOffers[0]!.id, linkedBy: 'manual', updatedAt: new Date() }).where(eq(forms.id, form.id));
+      }
+      const res = await reapplyFormOffers(db, form.id, null);
+      log(`Form ${form.name}: ${res.updated}/${res.checked} previous orders put on their offer`);
+    }
+    await db.insert(settings).values({ key: add.key, value: { at: new Date().toISOString() } }).onConflictDoNothing();
+  }
 }
 
 /**

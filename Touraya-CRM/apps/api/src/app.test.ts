@@ -1030,10 +1030,14 @@ describe('ad spend', () => {
 
 describe('one form, two offers (the customer picks in the form)', () => {
   it('each order takes the offer the customer chose; previous orders can be put back on their offer', async () => {
-    const products = (await api('POST', '/products', { name: 'Pants 02', sku: 'P02', sizes: ['38-44'], colors: ['أسود', 'بني', 'رمادي', 'أزرق غامق'], costPrice: 900 })).json();
-    const product = products.find((p: { name: string }) => p.name === 'Pants 02');
-    const two = (await api('POST', '/offers', { productId: product.id, name: 'pants02 2pcs 3999', carrierName: 'p02 2pcs 3999', units: 2, price: 3999, aliases: ['2_بـ_3999_دج'] })).json();
-    const three = (await api('POST', '/offers', { productId: product.id, name: 'pants02 3pcs 5500', carrierName: 'p02 3pcs 5500', units: 3, price: 5500, aliases: ['3_بـ_5500_دج'] })).json();
+    // Added by the start-up step (no product or offer typed by hand).
+    const product = (await api('GET', '/products')).json().find((p: { name: string }) => p.name === 'Pants 02');
+    expect(product).toMatchObject({ sizes: ['38-44'], colors: ['أسود', 'بني', 'رمادي', 'أزرق غامق'] });
+    const allOffers = (await api('GET', '/offers')).json();
+    const two = allOffers.find((o: { name: string }) => o.name === 'pants02 2pcs 3999');
+    const three = allOffers.find((o: { name: string }) => o.name === 'pants02 3pcs 5500');
+    expect(two).toMatchObject({ productId: product.id, aliases: ['2_بـ_3999_دج'] });
+    expect(three).toMatchObject({ productId: product.id, units: 3, price: 5500 });
     const row = (id: string, name: string, offer: string, colors: string) =>
       lead(id, { form_name: 'pants03 offer 2-3 - DZ', full_name: name, phone_number: `p:+2136677${id}`, 'رقمك_الخاص_للتواصل_معاك': `066677${id}`, 'الألوان': undefined, 'اختاري_العرض': offer, 'اختاري_الالوان': colors, 'المقاس': undefined });
     await ingest('Sheet1', [row('8801', 'Two Pieces', '2_بـ_3999_دج', 'الأزرق_الغامق | البني'), row('8802', 'Three Pieces', '3_بـ_5500_دج', 'الأسود | البني | الرمادي')]);
@@ -1049,7 +1053,16 @@ describe('one form, two offers (the customer picks in the form)', () => {
     await api('PATCH', `/orders/${a.id}`, { offerId: three.id });
     await api('POST', `/orders/${a.id}/status`, { status: 'confirmed' });
     expect((await api('GET', `/orders/${a.id}`)).json().offerId).toBe(three.id);
+    // Next start: the form now exists, so it is linked and its orders put back on their offer (once).
+    await ensureBootstrap(database.db, () => {});
+    expect((await api('GET', `/orders/${a.id}`)).json()).toMatchObject({ offerId: two.id, price: 3999, status: 'confirmed' });
     const form = (await api('GET', '/forms')).json().find((f: { name: string }) => f.name.includes('pants03 offer 2-3'));
+    expect(form.offerId).toBe(two.id);
+    await ensureBootstrap(database.db, () => {});
+    expect((await api('GET', '/products')).json().filter((p: { name: string }) => p.name === 'Pants 02')).toHaveLength(1);
+
+    // Later fixes go through the button.
+    await api('PATCH', `/orders/${a.id}`, { offerId: three.id });
     const res = (await api('POST', `/forms/${form.id}/reapply`)).json();
     expect(res).toMatchObject({ updated: 1, withoutOffer: 0 });
     expect((await api('GET', `/orders/${a.id}`)).json()).toMatchObject({ offerId: two.id, price: 3999, status: 'confirmed' });

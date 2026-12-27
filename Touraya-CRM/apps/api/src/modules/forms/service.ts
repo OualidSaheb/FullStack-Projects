@@ -151,7 +151,7 @@ export async function applyFormOffer(db: DbOrTx, form: FormRow, previousOfferId:
  * customer's choice in the form, else the form's — with that offer's price and
  * pieces. Cancelled orders and parcels already sent are left alone.
  */
-export async function reapplyFormOffers(db: DbOrTx, formId: number, actorId: number) {
+export async function reapplyFormOffers(db: DbOrTx, formId: number, actorId: number | null) {
   const [form] = await db.select().from(forms).where(eq(forms.id, formId));
   if (!form) throw notFound('الفورم غير موجود');
   const catalog = await db.select().from(offers);
