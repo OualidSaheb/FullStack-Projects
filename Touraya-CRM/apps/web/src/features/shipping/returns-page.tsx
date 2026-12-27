@@ -6,7 +6,7 @@ import { useChangeStatus, useOrder, useOrders, useReceiveReturn } from '@/lib/qu
 import { cn } from '@/lib/cn';
 import { wilayaLabel } from '@/components/geo-select';
 import { StatusBadge } from '@/components/status';
-import { Alert, Button, Card, CardHeader, EmptyState, Field, Input, Modal, PageHeader, PageLoader } from '@/components/ui';
+import { Alert, Button, Card, CardHeader, EmptyState, Field, Input, Modal, PageHeader, PageLoader, ProductDot } from '@/components/ui';
 import { OrderDrawer } from '../orders/order-drawer';
 import { ResendModal } from '../orders/parts/resend-modal';
 
@@ -142,7 +142,7 @@ function ReturnRow({ order, onOpen, onReceive }: { order: OrderListItem; onOpen:
       <button className="min-w-0 text-start" onClick={onOpen}>
         <p className="font-medium"><span className="ltr me-2 text-primary">{order.reference}</span>{order.customerName}</p>
         <p className="text-xs text-muted">
-          {order.offerName} · {order.itemsLabel || '—'} · {wilayaLabel(order.wilayaCode)} · <span className="ltr">{fmtDA(order.price)}</span> · {timeAgo(order.updatedAt)}
+          <ProductDot color={order.productColor} className="me-1" />{order.offerName} · {order.itemsLabel || '—'} · {wilayaLabel(order.wilayaCode)} · <span className="ltr">{fmtDA(order.price)}</span> · {timeAgo(order.updatedAt)}
         </p>
       </button>
       <div className="flex flex-wrap gap-2">

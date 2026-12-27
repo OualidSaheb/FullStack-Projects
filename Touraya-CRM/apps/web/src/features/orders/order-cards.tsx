@@ -5,7 +5,7 @@ import { cn } from '@/lib/cn';
 import { communeLabel, wilayaLabel } from '@/components/geo-select';
 import { CallButton } from '@/components/phone';
 import { StatusBadge } from '@/components/status';
-import { Checkbox } from '@/components/ui';
+import { Checkbox, ProductDot } from '@/components/ui';
 import { FlagBadges, RiskBadge } from './parts/flags';
 
 /** Phone layout of the orders list: one tappable card per order, call button inside. */
@@ -25,6 +25,7 @@ export function OrderCards({ rows, selected, onToggle, onOpen }: { rows: OrderLi
               <span className="ltr text-xs text-faint">{o.reference} · {timeAgo(o.createdAt)}</span>
             </div>
             <p className="text-sm">
+              <ProductDot color={o.productColor} className="me-1.5" />
               <span className="font-medium">{o.offerName ?? 'بدون عرض'}</span>
               <span className="ltr mx-1.5 text-muted">{fmtDA(o.price)}</span>
             </p>

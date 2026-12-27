@@ -1061,6 +1061,24 @@ describe('one form, two offers (the customer picks in the form)', () => {
     await ensureBootstrap(database.db, () => {});
     expect((await api('GET', '/products')).json().filter((p: { name: string }) => p.name === 'Pants 02')).toHaveLength(1);
 
+    // Each product has its own color, shown with its orders.
+    const allProducts = (await api('GET', '/products')).json() as { name: string; sku: string; color: string; costPrice: number; id: number }[];
+    expect(allProducts.every((p) => /^#[0-9a-f]{6}$/.test(p.color))).toBe(true);
+    expect(new Set(allProducts.map((p) => p.color)).size).toBe(allProducts.length);
+    const listed = (await api('GET', '/orders?pageSize=100')).json().items.find((o: { id: string }) => o.id === a.id);
+    expect(listed.productColor).toBe(product.color);
+
+    // Same cost per piece as the first Pants; once set it is the admin's (not copied again).
+    const pants = allProducts.find((p) => p.sku === 'PANTS')!;
+    const p02 = allProducts.find((p) => p.name === 'Pants 02')!;
+    expect(pants.costPrice).toBeGreaterThan(0);
+    expect(p02.costPrice).toBe(pants.costPrice);
+    await api('PUT', `/products/${pants.id}`, { ...pants, costPrice: pants.costPrice + 50 });
+    await ensureBootstrap(database.db, () => {});
+    const after = (await api('GET', '/products')).json();
+    expect(after.find((p: { name: string }) => p.name === 'Pants 02').costPrice).toBe(pants.costPrice);
+    expect(after.find((p: { sku: string }) => p.sku === 'PANTS').color).toBe(pants.color);
+
     // Later fixes go through the button.
     await api('PATCH', `/orders/${a.id}`, { offerId: three.id });
     const res = (await api('POST', `/forms/${form.id}/reapply`)).json();

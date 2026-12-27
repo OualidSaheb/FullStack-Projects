@@ -167,6 +167,8 @@ export const productSchema = z.object({
   sizes: names.default([]),
   colors: names.default([]),
   costPrice: z.number().int().min(0).default(0),
+  /** "#2563eb": the product's mark in the lists ('' = choose one automatically). */
+  color: z.string().trim().regex(/^(#[0-9a-fA-F]{6})?$/).default(''),
   lowStockAlert: z.number().int().min(0).default(3),
   active: z.boolean().default(true),
   /**

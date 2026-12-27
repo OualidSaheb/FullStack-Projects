@@ -14,3 +14,4 @@ export * from './schemas';
 export * from './types';
 export * from './profit';
 export * from './carrier-stats';
+export * from './product-colors';

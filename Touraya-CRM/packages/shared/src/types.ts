@@ -36,6 +36,8 @@ export interface ProductDTO {
   sizes: string[];
   colors: string[];
   costPrice: number;
+  /** Mark shown next to its offers in the lists. */
+  color: string;
   lowStockAlert: number;
   active: boolean;
   variants: VariantDTO[];
@@ -160,6 +162,8 @@ export interface OrderListItem {
   wilayaRaw: string | null;
   offerId: number | null;
   offerName: string | null;
+  /** Color of the offer's product (to tell products apart in the lists). */
+  productColor: string | null;
   price: number;
   /** "L أسود + L رمادي" */
   itemsLabel: string;

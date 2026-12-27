@@ -43,6 +43,8 @@ export const products = pgTable('products', {
   sizes: jsonb('sizes').$type<string[]>().notNull().default([]),
   colors: jsonb('colors').$type<string[]>().notNull().default([]),
   costPrice: integer('cost_price').notNull().default(0),
+  /** "#2563eb": dot shown next to its offers in the lists. */
+  color: text('color').notNull().default(''),
   lowStockAlert: integer('low_stock_alert').notNull().default(3),
   active: boolean('active').notNull().default(true),
   deletedAt: timestamp('deleted_at', { withTimezone: true }),

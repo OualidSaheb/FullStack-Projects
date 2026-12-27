@@ -1,5 +1,5 @@
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
-import { RESERVING_STATUSES, type OfferDTO, type ProductDTO, type ProductInput, type ProductTierInput, type Tier, type VariantDTO } from '@touraya/shared';
+import { RESERVING_STATUSES, nextProductColor, type OfferDTO, type ProductDTO, type ProductInput, type ProductTierInput, type Tier, type VariantDTO } from '@touraya/shared';
 import type { DbOrTx } from '../../db/client';
 import { moveStock } from '../inventory/service';
 import { offers, orderItems, orders, products, variants } from '../../db/schema';
@@ -68,6 +68,11 @@ export async function listProducts(db: DbOrTx): Promise<ProductDTO[]> {
 
 export async function saveProduct(db: DbOrTx, input: ProductInput, id?: number, actorId: number | null = null) {
   const { tiers, stockIn, ...fields } = input;
+  if (!fields.color) {
+    const others = await db.select({ id: products.id, color: products.color }).from(products).where(isNull(products.deletedAt));
+    const own = others.find((p) => p.id === id)?.color;
+    fields.color = own || nextProductColor(others.filter((p) => p.id !== id).map((p) => p.color).filter(Boolean));
+  }
   const [row] = id
     ? await db.update(products).set({ ...fields, updatedAt: new Date() }).where(eq(products.id, id)).returning()
     : await db.insert(products).values(fields).returning();

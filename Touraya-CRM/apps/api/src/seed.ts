@@ -1,5 +1,5 @@
 import { and, count, eq, ilike, isNull, sql } from 'drizzle-orm';
-import { defaultCarrierConfig } from '@touraya/shared';
+import { defaultCarrierConfig, nextProductColor } from '@touraya/shared';
 import type { Db } from './db/client';
 import { carriers, forms, offers, products, settings, sources, users, variants } from './db/schema';
 import { hashPassword, randomToken } from './lib/crypto';
@@ -40,6 +40,8 @@ const CATALOG_ADDITIONS = [
       { name: 'pants02 3pcs 5500', carrierName: 'p02 3pcs 5500', units: 3, price: 5500, aliases: ['3_بـ_5500_دج'] },
     ],
     form: 'pants03 offer 2-3',
+    /** Same cost per piece as this product. */
+    costFrom: 'PANTS',
   },
 ];
 
@@ -107,15 +109,34 @@ export async function ensureBootstrap(db: Db, log: (msg: string) => void = conso
   if (linked) log(`Linked ${linked} existing orders to their Facebook forms`);
 
   await addCatalogAdditions(db, log);
+  await fillProductColors(db);
+}
+
+/** Products saved before colors existed get one each (first come, first color). */
+export async function fillProductColors(db: Db) {
+  const all = await db.select({ id: products.id, color: products.color }).from(products).orderBy(products.id);
+  const used = all.map((p) => p.color).filter(Boolean);
+  for (const p of all) {
+    if (p.color) continue;
+    const color = nextProductColor(used);
+    used.push(color);
+    await db.update(products).set({ color }).where(eq(products.id, p.id));
+  }
 }
 
 export async function addCatalogAdditions(db: Db, log: (msg: string) => void = console.log) {
   for (const add of CATALOG_ADDITIONS) {
+    // Cost per piece not typed yet: the same as the product it copies.
+    await db.execute(sql`
+      update products p set cost_price = src.cost_price, updated_at = now()
+      from products src
+      where lower(p.name) = lower(${add.product.name}) and p.deleted_at is null and p.cost_price = 0
+        and src.sku = ${add.costFrom} and src.deleted_at is null and src.cost_price > 0`);
     const [done] = await db.select().from(settings).where(eq(settings.key, add.key));
     if (done) continue;
     let [product] = await db.select().from(products).where(and(ilike(products.name, add.product.name), isNull(products.deletedAt)));
     if (!product) {
-      product = await saveProduct(db, { ...add.product, costPrice: 0, lowStockAlert: 3, active: true });
+      product = await saveProduct(db, { ...add.product, color: '', costPrice: 0, lowStockAlert: 3, active: true });
       log(`Added product ${add.product.name}`);
     }
     const existing = await db.select().from(offers).where(and(eq(offers.productId, product!.id), isNull(offers.deletedAt)));

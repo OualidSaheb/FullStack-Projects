@@ -2,14 +2,15 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Copy, Pencil, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import type { OfferDTO, OfferInput, ProductDTO, ProductInput } from '@touraya/shared';
+import { PRODUCT_COLORS, type OfferDTO, type OfferInput, type ProductDTO, type ProductInput } from '@touraya/shared';
 import { api } from '@/lib/api';
 import { fmtDA } from '@/lib/format';
+import { cn } from '@/lib/cn';
 import { qk, useAdminMutation, useOffers, useProducts } from '@/lib/queries';
-import { Badge, Button, Card, CardHeader, ConfirmDelete, EmptyState, Field, IconButton, Input, Modal, PageLoader, Select, Switch, TagInput } from '@/components/ui';
+import { Badge, Button, Card, CardHeader, ConfirmDelete, EmptyState, Field, IconButton, Input, Modal, PageLoader, ProductDot, Select, Switch, TagInput } from '@/components/ui';
 
 type TierRow = { id?: number; units: number; price: number; name: string; carrierName: string; active?: boolean };
-const EMPTY_PRODUCT: ProductInput = { name: '', sku: '', sizes: [], colors: [], costPrice: 0, lowStockAlert: 3, active: true };
+const EMPTY_PRODUCT: ProductInput = { name: '', sku: '', sizes: [], colors: [], costPrice: 0, color: '', lowStockAlert: 3, active: true };
 const pcs = (n: number) => `${n}${n === 1 ? 'pc' : 'pcs'}`;
 /** Same rule as the server: "p 2pcs 3500" (first letter of the reference or name). */
 const autoCarrierName = (p: { name: string; sku: string }, t: TierRow) => `${(p.sku || p.name).trim().charAt(0).toLowerCase() || 'p'} ${pcs(t.units)} ${t.price}`;
@@ -169,6 +170,23 @@ function ProductForm({ product, offers, onClose }: { product: ProductDTO | null;
           <Field label="تنبيه نقص المخزون عند">{(id) => <Input id={id} type="number" min={0} value={form.lowStockAlert} onChange={(e) => set('lowStockAlert', Number(e.target.value))} />}</Field>
           <Switch checked={form.active} onChange={(v) => set('active', v)} label="مفعل" />
         </div>
+        <section className="space-y-2">
+          <h3 className="text-sm font-semibold">لون المنتج</h3>
+          <p className="text-xs text-muted">يظهر مربع بهذا اللون بجانب العرض في الطلبيات والشحن والمرتجعات، للتمييز بين المنتجات المتشابهة.{!product && ' إن لم تختر يُعطى لون غير مستعمل تلقائياً.'}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            {PRODUCT_COLORS.map((c) => (
+              <button
+                key={c}
+                type="button"
+                aria-label={c}
+                onClick={() => set('color', c)}
+                className={cn('size-7 rounded-md ring-offset-2 ring-offset-surface transition', form.color === c ? 'ring-2 ring-fg' : 'ring-1 ring-black/10 hover:scale-110')}
+                style={{ backgroundColor: c }}
+              />
+            ))}
+            <input type="color" aria-label="لون آخر" className="size-7 cursor-pointer rounded-md border border-line bg-transparent p-0.5" value={form.color || '#888888'} onChange={(e) => set('color', e.target.value)} />
+          </div>
+        </section>
       </div>
     </Modal>
   );
@@ -242,7 +260,7 @@ export function CatalogTab() {
         return (
           <Card key={p.id}>
             <CardHeader
-              title={<>{p.name} {!p.active && <Badge tone="danger">متوقف</Badge>}</>}
+              title={<><ProductDot color={p.color} className="me-1.5 size-3" />{p.name} {!p.active && <Badge tone="danger">متوقف</Badge>}</>}
               action={
                 <Button size="sm" icon={<Pencil className="size-3.5" />} onClick={() => setProduct(p)}>تعديل المنتج والأسعار</Button>
               }

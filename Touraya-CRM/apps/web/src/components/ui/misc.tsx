@@ -73,3 +73,9 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
     </div>
   );
 }
+
+/** The product's color mark, next to its offer name (tells similar products apart). */
+export function ProductDot({ color, className }: { color?: string | null; className?: string }) {
+  if (!color) return null;
+  return <span aria-hidden className={cn('inline-block size-2.5 shrink-0 rounded-[3px] align-middle ring-1 ring-black/10', className)} style={{ backgroundColor: color }} />;
+}

@@ -104,6 +104,7 @@ export const listSelection = {
   wilayaRaw: orders.wilayaRaw,
   offerId: orders.offerId,
   offerName: offers.name,
+  productColor: sql<string | null>`(select nullif(p.color, '') from products p where p.id = ${offers.productId})`,
   price: orders.price,
   size: orders.size,
   colors: orders.colors,

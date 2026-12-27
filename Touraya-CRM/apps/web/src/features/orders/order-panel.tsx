@@ -21,7 +21,7 @@ import { StatusBadge } from '@/components/status';
 import { useCan } from '@/lib/auth';
 import { cn } from '@/lib/cn';
 import { CallButton, WhatsAppButton } from '@/components/phone';
-import { Alert, Card, CardHeader } from '@/components/ui';
+import { Alert, Card, CardHeader, ProductDot } from '@/components/ui';
 import { OrderActivity, OrderComments } from './order-timeline';
 import { CustomerCard } from './parts/customer-card';
 import { FlagBadges } from './parts/flags';
@@ -181,6 +181,7 @@ function ProductTitle({ order, editable }: { order: OrderDetail; editable: boole
   if (name && !changing)
     return (
       <span className="flex min-w-0 items-center gap-2">
+        <ProductDot color={order.productColor} />
         <span className="truncate">{name}</span>
         {editable && <button className="shrink-0 text-xs font-normal text-primary hover:underline" onClick={() => setChanging(true)}>تغيير</button>}
       </span>
