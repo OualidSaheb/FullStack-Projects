@@ -11,7 +11,7 @@ import { errorMessage, qk, useBatches, useOrders } from '@/lib/queries';
 import { communeLabel, wilayaLabel } from '@/components/geo-select';
 import { CallButton } from '@/components/phone';
 import { StatusBadge } from '@/components/status';
-import { Alert, Badge, Button, Card, CardHeader, Checkbox, EmptyState, Modal, PageHeader, PageLoader, ProductDot } from '@/components/ui';
+import { Alert, Badge, Button, Card, CardHeader, Checkbox, EmptyState, Modal, PageHeader, PageLoader, OfferChip } from '@/components/ui';
 import { OrderDrawer } from '../orders/order-drawer';
 import { ExportReviewModal } from './export-review-modal';
 
@@ -65,7 +65,7 @@ function ReadyTab({ onOpen }: { onOpen: (id: string) => void }) {
                     {wilayaLabel(o.wilayaCode)}
                     <div className={o.communeName ? 'text-xs text-muted' : 'text-xs text-warn'}>{communeLabel(o.communeName, o.wilayaCode) ?? `${o.communeRaw ?? ''} ⚠`}</div>
                   </td>
-                  <td className="px-3 py-2.5"><ProductDot color={o.productColor} className="me-1.5" />{o.offerName ?? <span className="text-warn">—</span>}<div className="text-xs text-muted">{o.itemsLabel}</div></td>
+                  <td className="px-3 py-2.5">{o.offerName ? <OfferChip color={o.productColor}>{o.offerName}</OfferChip> : <span className="text-warn">—</span>}<div className="text-xs text-muted">{o.itemsLabel}</div></td>
                   <td className="ltr px-3 py-2.5 text-right">{fmtDA(o.price)}</td>
                   <td className="px-3 py-2.5 text-xs text-muted">{timeAgo(o.updatedAt)}</td>
                 </tr>

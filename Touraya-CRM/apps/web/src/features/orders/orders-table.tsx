@@ -7,7 +7,7 @@ import { cn } from '@/lib/cn';
 import { StatusBadge } from '@/components/status';
 import { CallButton } from '@/components/phone';
 import { communeLabel, wilayaLabel } from '@/components/geo-select';
-import { Checkbox, ProductDot } from '@/components/ui';
+import { Checkbox, OfferChip } from '@/components/ui';
 import { FlagBadges, RiskBadge } from './parts/flags';
 
 type SortKey = OrderListQuery['sort'];
@@ -74,7 +74,7 @@ const columns: ColumnDef<OrderListItem>[] = [
     header: 'العرض',
     cell: ({ row: { original: o } }) => (
       <div className="min-w-32 leading-tight">
-        <p className="flex items-center gap-1.5 font-medium"><ProductDot color={o.productColor} />{o.offerName ?? <span className="text-warn">بدون عرض</span>}</p>
+        <p className="font-medium">{o.offerName ? <OfferChip color={o.productColor}>{o.offerName}</OfferChip> : <span className="text-warn">بدون عرض</span>}</p>
         <p className="ltr mt-0.5 text-right text-xs text-muted">{fmtDA(o.price)}</p>
       </div>
     ),

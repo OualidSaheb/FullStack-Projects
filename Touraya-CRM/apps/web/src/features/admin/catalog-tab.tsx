@@ -7,7 +7,7 @@ import { api } from '@/lib/api';
 import { fmtDA } from '@/lib/format';
 import { cn } from '@/lib/cn';
 import { qk, useAdminMutation, useOffers, useProducts } from '@/lib/queries';
-import { Badge, Button, Card, CardHeader, ConfirmDelete, EmptyState, Field, IconButton, Input, Modal, PageLoader, ProductDot, Select, Switch, TagInput } from '@/components/ui';
+import { Badge, Button, Card, CardHeader, ConfirmDelete, EmptyState, Field, IconButton, Input, Modal, PageLoader, OfferChip, Select, Switch, TagInput } from '@/components/ui';
 
 type TierRow = { id?: number; units: number; price: number; name: string; carrierName: string; active?: boolean };
 const EMPTY_PRODUCT: ProductInput = { name: '', sku: '', sizes: [], colors: [], costPrice: 0, color: '', lowStockAlert: 3, active: true };
@@ -172,7 +172,7 @@ function ProductForm({ product, offers, onClose }: { product: ProductDTO | null;
         </div>
         <section className="space-y-2">
           <h3 className="text-sm font-semibold">لون المنتج</h3>
-          <p className="text-xs text-muted">يظهر مربع بهذا اللون بجانب العرض في الطلبيات والشحن والمرتجعات، للتمييز بين المنتجات المتشابهة.{!product && ' إن لم تختر يُعطى لون غير مستعمل تلقائياً.'}</p>
+          <p className="text-xs text-muted">يظهر العرض داخل إطار بهذا اللون في الطلبيات والشحن والمرتجعات، للتمييز بين المنتجات المتشابهة.{!product && ' إن لم تختر يُعطى لون غير مستعمل تلقائياً.'}</p>
           <div className="flex flex-wrap items-center gap-2">
             {PRODUCT_COLORS.map((c) => (
               <button
@@ -260,7 +260,7 @@ export function CatalogTab() {
         return (
           <Card key={p.id}>
             <CardHeader
-              title={<><ProductDot color={p.color} className="me-1.5 size-3" />{p.name} {!p.active && <Badge tone="danger">متوقف</Badge>}</>}
+              title={<><OfferChip color={p.color} className="text-sm">{p.name}</OfferChip> {!p.active && <Badge tone="danger">متوقف</Badge>}</>}
               action={
                 <Button size="sm" icon={<Pencil className="size-3.5" />} onClick={() => setProduct(p)}>تعديل المنتج والأسعار</Button>
               }

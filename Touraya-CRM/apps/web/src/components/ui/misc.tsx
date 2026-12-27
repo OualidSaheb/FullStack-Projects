@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { Loader2 } from 'lucide-react';
 import { cn } from '@/lib/cn';
 
@@ -74,8 +74,12 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
   );
 }
 
-/** The product's color mark, next to its offer name (tells similar products apart). */
-export function ProductDot({ color, className }: { color?: string | null; className?: string }) {
-  if (!color) return null;
-  return <span aria-hidden className={cn('inline-block size-2.5 shrink-0 rounded-[3px] align-middle ring-1 ring-black/10', className)} style={{ backgroundColor: color }} />;
+/** The offer name framed in its product's color, like a status chip. */
+export function OfferChip({ color, className, children }: { color?: string | null; className?: string; children: ReactNode }) {
+  if (!color) return <span className={className}>{children}</span>;
+  return (
+    <span className={cn('status-chip inline-flex max-w-full items-center rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap', className)} style={{ '--s': color } as CSSProperties}>
+      <span className="truncate">{children}</span>
+    </span>
+  );
 }
