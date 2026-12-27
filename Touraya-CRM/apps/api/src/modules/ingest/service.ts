@@ -19,7 +19,7 @@ import { findRecentOpenOrder, upsertCustomer } from '../customers/service';
 import { logEvents } from '../orders/events';
 import { draftOfferItems, replaceItems } from '../orders/items';
 import { getSettings } from '../settings/service';
-import { formResolver, mergedFieldMap, offerByText, type FormRow, type LeadOrigin } from '../forms/service';
+import { formResolver, mergedFieldMap, offerByText, type FormRow, type LeadOrigin, offerFromAnswer } from '../forms/service';
 
 type Source = typeof sources.$inferSelect;
 type Offer = typeof offers.$inferSelect;
@@ -43,7 +43,7 @@ export interface IngestOptions {
  * (Ad and campaign names are often reused or copied, so they must never override the link.)
  */
 export function matchOffer(values: LeadValues, catalog: Offer[], fallbackId: number | null): Offer | null {
-  return offerByText([values.offer], catalog) ?? catalog.find((o) => o.id === fallbackId) ?? offerByText([values.formName, values.campaignName, values.adName], catalog);
+  return offerFromAnswer(values.offer, catalog, fallbackId) ?? catalog.find((o) => o.id === fallbackId) ?? offerByText([values.formName, values.campaignName, values.adName], catalog);
 }
 
 /** Stable identity for rows without a Facebook Lead ID — independent of the row number. */

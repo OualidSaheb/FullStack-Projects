@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Archive, CircleHelp, Link2, ListChecks, Megaphone, Sparkles } from 'lucide-react';
+import { Archive, CircleHelp, Link2, ListChecks, Megaphone, RefreshCw, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import { LEAD_FIELD_LABELS, LEAD_FIELDS, type FieldMap, type FormDTO, type FunnelStats, type LeadField, type OfferDTO, type ProductDTO } from '@touraya/shared';
 import { api } from '@/lib/api';
@@ -150,9 +150,25 @@ function FormModal({ form, onClose }: { form: FormDTO; onClose: () => void }) {
 function FormRow({ form, offers, products, onOpen }: { form: FormDTO; offers: OfferDTO[]; products?: ProductDTO[]; onOpen: () => void }) {
   const qc = useQueryClient();
   const { link, pending } = useLinkForm();
+  const [reapplying, setReapplying] = useState(false);
   const archive = async () => {
     await api.delete(`/forms/${form.id}`);
     qc.invalidateQueries({ queryKey: qk.forms });
+  };
+  /** Every not-yet-shipped order of this form back on its offer (the customer's choice in the form, else the form's). */
+  const reapply = async () => {
+    if (!confirm(`تطبيق العروض على طلبيات «${form.name}» السابقة؟\n\nكل طلبية لم تخرج من المخزن بعد (حتى المؤكدة) تأخذ العرض الذي اختاره الزبون في الفورم (أو عرض الفورم)، بسعره وقطعه. الطلبيات المرسلة والملغاة لا تتغير.`)) return;
+    setReapplying(true);
+    try {
+      const r = await api.post<{ checked: number; updated: number; withoutOffer: number }>(`/forms/${form.id}/reapply`);
+      toast.success(`تم: ${r.updated} طلبية تغيّرت من ${r.checked}${r.withoutOffer ? ` · ${r.withoutOffer} بدون عرض معروف` : ''}`, { duration: 8000 });
+      qc.invalidateQueries({ queryKey: qk.forms });
+      qc.invalidateQueries({ queryKey: qk.orders });
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setReapplying(false);
+    }
   };
   const where = form.spreadsheetName ? `${form.spreadsheetName}${form.sheetName ? ` / ${form.sheetName}` : ''}` : form.sheetName;
   return (
@@ -182,6 +198,7 @@ function FormRow({ form, offers, products, onOpen }: { form: FormDTO; offers: Of
           <Stat label="تسليم" value={deliveryRate(form.stats)} />
         </div>
         <div className="flex justify-end gap-1">
+          <Button size="sm" variant="ghost" icon={<RefreshCw className="size-3.5" />} loading={reapplying} onClick={reapply} aria-label="تطبيق العروض على الطلبيات السابقة" title="تطبيق العروض على الطلبيات السابقة" />
           <Button size="sm" variant="ghost" icon={<ListChecks className="size-3.5" />} onClick={onOpen}>تفاصيل</Button>
           <Button size="sm" variant="ghost" icon={<Archive className="size-3.5" />} onClick={archive} aria-label="إخفاء" title="إخفاء من القائمة (يعود إذا أرسل طلبيات)" />
         </div>

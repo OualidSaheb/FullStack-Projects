@@ -1027,3 +1027,31 @@ describe('ad spend', () => {
     expect((await api('GET', '/ads')).json().map((a: { id: number }) => a.id)).not.toContain(list[0].id);
   });
 });
+
+describe('one form, two offers (the customer picks in the form)', () => {
+  it('each order takes the offer the customer chose; previous orders can be put back on their offer', async () => {
+    const products = (await api('POST', '/products', { name: 'Pants 02', sku: 'P02', sizes: ['38-44'], colors: ['أسود', 'بني', 'رمادي', 'أزرق غامق'], costPrice: 900 })).json();
+    const product = products.find((p: { name: string }) => p.name === 'Pants 02');
+    const two = (await api('POST', '/offers', { productId: product.id, name: 'pants02 2pcs 3999', carrierName: 'p02 2pcs 3999', units: 2, price: 3999, aliases: ['2_بـ_3999_دج'] })).json();
+    const three = (await api('POST', '/offers', { productId: product.id, name: 'pants02 3pcs 5500', carrierName: 'p02 3pcs 5500', units: 3, price: 5500, aliases: ['3_بـ_5500_دج'] })).json();
+    const row = (id: string, name: string, offer: string, colors: string) =>
+      lead(id, { form_name: 'pants03 offer 2-3 - DZ', full_name: name, phone_number: `p:+2136677${id}`, 'رقمك_الخاص_للتواصل_معاك': `066677${id}`, 'الألوان': undefined, 'اختاري_العرض': offer, 'اختاري_الالوان': colors, 'المقاس': undefined });
+    await ingest('Sheet1', [row('8801', 'Two Pieces', '2_بـ_3999_دج', 'الأزرق_الغامق | البني'), row('8802', 'Three Pieces', '3_بـ_5500_دج', 'الأسود | البني | الرمادي')]);
+
+    const a = (await api('GET', `/orders/${(await find('Two Pieces')).id}`)).json();
+    const b = (await api('GET', `/orders/${(await find('Three Pieces')).id}`)).json();
+    expect(a).toMatchObject({ offerName: 'pants02 2pcs 3999', price: 3999 });
+    expect(a.items.map((i: { size: string; color: string }) => `${i.size} ${i.color}`)).toEqual(['38-44 أزرق غامق', '38-44 بني']);
+    expect(b).toMatchObject({ offerName: 'pants02 3pcs 5500', price: 5500 });
+    expect(b.items).toHaveLength(3);
+
+    // An order put on a wrong offer by hand, and confirmed: "apply to previous orders" fixes it.
+    await api('PATCH', `/orders/${a.id}`, { offerId: three.id });
+    await api('POST', `/orders/${a.id}/status`, { status: 'confirmed' });
+    expect((await api('GET', `/orders/${a.id}`)).json().offerId).toBe(three.id);
+    const form = (await api('GET', '/forms')).json().find((f: { name: string }) => f.name.includes('pants03 offer 2-3'));
+    const res = (await api('POST', `/forms/${form.id}/reapply`)).json();
+    expect(res).toMatchObject({ updated: 1, withoutOffer: 0 });
+    expect((await api('GET', `/orders/${a.id}`)).json()).toMatchObject({ offerId: two.id, price: 3999, status: 'confirmed' });
+  });
+});

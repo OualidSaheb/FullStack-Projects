@@ -212,7 +212,7 @@ function OfferForm({ offer, products, onClose }: { offer: OfferDTO | Partial<Off
         <Field label="عدد القطع">{(fid) => <Input id={fid} type="number" min={1} value={form.units} onChange={(e) => set('units', Number(e.target.value))} />}</Field>
         <Field label="السعر (دج)">{(fid) => <Input id={fid} type="number" min={0} value={form.price} onChange={(e) => set('price', Number(e.target.value))} />}</Field>
         <Field label="الاسم المشفر لشركة التوصيل" hint="ما يظهر في ملف التوصيل وعلى الطرد">{(fid) => <Input id={fid} dir="ltr" value={form.carrierName} onChange={(e) => set('carrierName', e.target.value)} placeholder="p 2pcs 3500" />}</Field>
-        <Field label="أسماء أخرى للتعرف على العرض" hint="جزء من اسم الفورم/الحملة — Enter للإضافة">{() => <TagInput value={form.aliases} onChange={(v) => set('aliases', v)} />}</Field>
+        <Field label="أسماء أخرى للتعرف على العرض" hint="جزء من اسم الفورم/الحملة، أو جواب «اختاري العرض» كما هو في الفورم (مثلاً 2_بـ_3999_دج) — Enter للإضافة">{() => <TagInput value={form.aliases} onChange={(v) => set('aliases', v)} />}</Field>
         <Switch checked={form.active} onChange={(v) => set('active', v)} label="مفعل" />
       </div>
     </Modal>

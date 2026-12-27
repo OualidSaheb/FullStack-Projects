@@ -5,7 +5,7 @@ import { fieldMapSchema, formUpdateSchema, resolveHeaders, parseLeadRow } from '
 import { forms, orders, sources } from '../../db/schema';
 import { notFound } from '../../lib/errors';
 import { reprocessOrders } from '../ingest/service';
-import { formAds, listForms, mergedFieldMap, updateForm } from './service';
+import { formAds, listForms, mergedFieldMap, reapplyFormOffers, updateForm } from './service';
 
 const idParams = z.object({ id: z.coerce.number().int() });
 
@@ -32,6 +32,12 @@ export const formRoutes: FastifyPluginAsync = async (app) => {
       refilled = (await reprocessOrders(app.db, rows, async () => mergedFieldMap(source, form), req.user.id)).updated;
     }
     return { relinked, refilled };
+  });
+
+  /** Puts every not-yet-shipped order of the form back on its offer (the customer's choice, else the form's). */
+  app.post('/forms/:id/reapply', manage, async (req) => {
+    const { id } = idParams.parse(req.params);
+    return app.db.transaction((tx) => reapplyFormOffers(tx, id, req.user.id));
   });
 
   /** Archive: hidden from the list (comes back if it sends leads again). Its orders stay. */

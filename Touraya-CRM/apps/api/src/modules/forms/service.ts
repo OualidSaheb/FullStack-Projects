@@ -44,6 +44,17 @@ export function offerByText(texts: (string | undefined)[], catalog: OfferRow[]):
   return best?.offer ?? null;
 }
 
+/**
+ * The offer a customer chose in the form ("2_بـ_3999_دج"), by the offers'
+ * other names. Offers of the form's own product first: the same answer can
+ * exist in another product's form.
+ */
+export function offerFromAnswer(answer: string | undefined, catalog: OfferRow[], formOfferId: number | null): OfferRow | null {
+  if (!answer) return null;
+  const productId = catalog.find((o) => o.id === formOfferId)?.productId;
+  return (productId ? offerByText([answer], catalog.filter((o) => o.productId === productId)) : null) ?? offerByText([answer], catalog);
+}
+
 /** A form's own question choices on top of the source's (old per-sheet mapping). */
 export const mergedFieldMap = (source: Pick<SourceRow, 'fieldMap'> | undefined, form: Pick<FormRow, 'fieldMap'> | undefined): FieldMap => ({
   ...(source?.fieldMap ?? {}),
@@ -87,15 +98,31 @@ export function formResolver(db: DbOrTx, source: SourceRow, catalog: OfferRow[])
   };
 }
 
+/** The offer of one order of a form: the customer's own choice in the form, else the form's offer. */
+async function offerOfOrder(db: DbOrTx, form: FormRow, order: typeof orders.$inferSelect, catalog: OfferRow[]) {
+  const [source] = form.sourceId ? await db.select().from(sources).where(eq(sources.id, form.sourceId)) : [];
+  const answers = Object.fromEntries(Object.entries(order.raw ?? {}).filter(([k]) => !k.startsWith('_')));
+  const { values } = parseLeadRow(answers, mergedFieldMap(source, form));
+  return offerFromAnswer(values.offer, catalog, form.offerId) ?? catalog.find((o) => o.id === form.offerId) ?? null;
+}
+
+/** Puts an order on an offer: its price and pieces drafted again from the customer's answers. */
+async function moveToOffer(db: DbOrTx, order: typeof orders.$inferSelect, offer: OfferRow, actorId: number | null, via: string) {
+  await db.update(orders).set({ offerId: offer.id, price: offer.price, updatedAt: new Date() }).where(eq(orders.id, order.id));
+  await replaceItems(db, order.id, await draftOfferItems(db, offer.id, order));
+  await logEvents(db, { orderId: order.id, type: 'updated', actorId, data: { changes: { offerId: [order.offerId, offer.id], price: [order.price, offer.price] }, via } });
+}
+
 /**
  * After linking a form to an offer (or changing it): its orders still being
- * called take the offer, its price and pieces. Confirmed / shipped orders and
- * orders an agent already moved to another offer are left as they are.
+ * called take their offer (the customer's choice in the form, else the form's),
+ * its price and pieces. Confirmed / shipped orders and orders an agent already
+ * moved to another offer are left as they are.
  */
 export async function applyFormOffer(db: DbOrTx, form: FormRow, previousOfferId: number | null, actorId: number | null) {
   if (!form.offerId) return 0;
-  const [offer] = await db.select().from(offers).where(eq(offers.id, form.offerId));
-  if (!offer) return 0;
+  const catalog = await db.select().from(offers);
+  if (!catalog.some((o) => o.id === form.offerId)) return 0;
   const rows = await db
     .select()
     .from(orders)
@@ -110,18 +137,41 @@ export async function applyFormOffer(db: DbOrTx, form: FormRow, previousOfferId:
     );
   let updated = 0;
   for (const order of rows) {
-    if (order.offerId === offer.id) continue;
-    await db.update(orders).set({ offerId: offer.id, price: offer.price, updatedAt: new Date() }).where(eq(orders.id, order.id));
-    await replaceItems(db, order.id, await draftOfferItems(db, offer.id, order));
-    await logEvents(db, {
-      orderId: order.id,
-      type: 'updated',
-      actorId,
-      data: { changes: { offerId: [order.offerId, offer.id], price: [order.price, offer.price] }, via: 'form_link' },
-    });
+    const offer = await offerOfOrder(db, form, order, catalog);
+    if (!offer || order.offerId === offer.id) continue;
+    await moveToOffer(db, order, offer, actorId, 'form_link');
     updated++;
   }
   return updated;
+}
+
+/**
+ * The admin's "apply to the previous orders": every order of the form whose
+ * goods have not left yet (confirmed ones too) is put back on its offer — the
+ * customer's choice in the form, else the form's — with that offer's price and
+ * pieces. Cancelled orders and parcels already sent are left alone.
+ */
+export async function reapplyFormOffers(db: DbOrTx, formId: number, actorId: number) {
+  const [form] = await db.select().from(forms).where(eq(forms.id, formId));
+  if (!form) throw notFound('الفورم غير موجود');
+  const catalog = await db.select().from(offers);
+  const rows = await db
+    .select()
+    .from(orders)
+    .where(and(eq(orders.formId, formId), isNull(orders.deletedAt), eq(orders.stockOut, false), sql`${orders.status} not in ('cancelled', 'delivered', 'returned', 'return_received')`));
+  let updated = 0;
+  let withoutOffer = 0;
+  for (const order of rows) {
+    const offer = await offerOfOrder(db, form, order, catalog);
+    if (!offer) {
+      withoutOffer++;
+      continue;
+    }
+    if (order.offerId === offer.id && order.price === offer.price) continue;
+    await moveToOffer(db, order, offer, actorId, 'form_reapply');
+    updated++;
+  }
+  return { checked: rows.length, updated, withoutOffer };
 }
 
 export async function listForms(db: DbOrTx): Promise<FormDTO[]> {
