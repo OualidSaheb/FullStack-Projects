@@ -43,6 +43,17 @@ const CATALOG_ADDITIONS = [
     /** Same cost per piece as this product. */
     costFrom: 'PANTS',
   },
+  {
+    key: 'catalog.pants01',
+    product: { name: 'Pants 01', sku: 'P01', sizes: ['46', '48', '50', '52', '54'], colors: ['أخضر فاتح', 'أزرق', 'أسود', 'بني', 'كحلي', 'بيج', 'بني غامق', 'رمادي'] },
+    offers: [
+      { name: 'pants01 1pc 2500', carrierName: 'p01 1pc 2500', units: 1, price: 2500, aliases: ['1_بـ_2500_دج'] },
+      { name: 'pants01 2pcs 3999', carrierName: 'p01 2pcs 3999', units: 2, price: 3999, aliases: ['2_بـ_3999_دج'] },
+      { name: 'pants01 3pcs 5400', carrierName: 'p01 3pcs 5400', units: 3, price: 5400, aliases: ['3_بـ_5400_دج'] },
+    ],
+    form: 'pants01 offer 2-3',
+    costFrom: 'PANTS',
+  },
 ];
 
 /** The five offer sheets in use (order as listed in the project brief — check the ids in Admin → Sources). */
@@ -151,7 +162,7 @@ export async function addCatalogAdditions(db: Db, log: (msg: string) => void = c
     if (!matching.length) continue;
     for (const form of matching) {
       if (!productOffers.some((o) => o.id === form.offerId)) {
-        await db.update(forms).set({ offerId: productOffers[0]!.id, linkedBy: 'manual', updatedAt: new Date() }).where(eq(forms.id, form.id));
+        await db.update(forms).set({ offerId: (productOffers.find((o) => o.units === 2) ?? productOffers[0]!).id, linkedBy: 'manual', updatedAt: new Date() }).where(eq(forms.id, form.id));
       }
       const res = await reapplyFormOffers(db, form.id, null);
       log(`Form ${form.name}: ${res.updated}/${res.checked} previous orders put on their offer`);

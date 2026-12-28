@@ -1086,3 +1086,24 @@ describe('one form, two offers (the customer picks in the form)', () => {
     expect((await api('GET', `/orders/${a.id}`)).json()).toMatchObject({ offerId: two.id, price: 3999, status: 'confirmed' });
   });
 });
+
+describe('Pants 01: same answers as Pants 02, told apart by the form', () => {
+  it('orders of the pants01 form go on Pants 01 offers, with their colors', async () => {
+    const product = (await api('GET', '/products')).json().find((p: { name: string }) => p.name === 'Pants 01');
+    expect(product).toMatchObject({ sizes: ['46', '48', '50', '52', '54'] });
+    expect(product.colors).toHaveLength(8);
+    const row = (id: string, name: string, offer: string, colors: string) =>
+      lead(id, { form_name: 'pants01 offer 2-3 - 3999 / 5400 - DZ', full_name: name, phone_number: `p:+2136688${id}`, 'رقمك': `066688${id}`, 'الألوان': undefined, 'العرض': offer, 'المقاس': '46', 'الالوان': colors });
+    await ingest('Sheet1', [row('7701', 'Walid One', '3_بـ_5400_دج', 'الأخضر_الفاتح | البني_الغامق | البني'), row('7702', 'Walid Two', '2_بـ_3999_دج', 'الكحلي | الأسود')]);
+    // The form arrived after the start: the next start links it to Pants 01 and fixes its orders.
+    await ensureBootstrap(database.db, () => {});
+    const a = (await api('GET', `/orders/${(await find('Walid One')).id}`)).json();
+    const b = (await api('GET', `/orders/${(await find('Walid Two')).id}`)).json();
+    expect(a).toMatchObject({ offerName: 'pants01 3pcs 5400', price: 5400 });
+    expect(a.items.map((i: { size: string; color: string }) => `${i.size} ${i.color}`)).toEqual(['46 أخضر فاتح', '46 بني غامق', '46 بني']);
+    expect(b).toMatchObject({ offerName: 'pants01 2pcs 3999', price: 3999 });
+    // A new lead now goes straight to Pants 01 (the form is linked), not Pants 02.
+    await ingest('Sheet1', [row('7703', 'Walid Three', '2_بـ_3999_دج', 'البيج')]);
+    expect((await api('GET', `/orders/${(await find('Walid Three')).id}`)).json()).toMatchObject({ offerName: 'pants01 2pcs 3999' });
+  });
+});
